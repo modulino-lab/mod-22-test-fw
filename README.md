@@ -203,6 +203,11 @@ M105, M114, M115만 기존 G-code safety와 Printer mock 경로로 실행한다.
 `invalid_json`으로 progress 없이 거부한다. ID를 파싱하지 못하면 response의
 `id`는 `null`이다.
 
+M105는 MQTT request publish부터 progress/response의 Host 수신까지 mock RPC
+end-to-end로 실제 검증됐다. M114/M115는 구현되어 있고 Serial CLI의 Printer mock
+경로도 확인됐지만, MQTT RPC end-to-end Host 수신 증적은 아직 없다. M105 검증
+결과를 M114/M115까지 확대 해석하지 않는다.
+
 제한값은 request payload 8KB, script 2048 bytes, 최대 10 lines, line당 128
 bytes다. MQTT fragmented payload는 재조립 후 worker task에서 처리한다.
 
@@ -220,32 +225,52 @@ bytes다. MQTT fragmented payload는 재조립 후 worker task에서 처리한�
 
 ## Verified on Hardware
 
-다음 항목은 실제 ESP32-S3/ESP32-C3와 Host subscriber에서 확인됐다.
+다음 연결 및 보드 동작이 실제 환경에서 확인됐다.
 
 - Wi-Fi IPv4 할당 PASS
 - MQTT broker connect PASS
-- LWT actual publish PASS
-- heartbeat 5초 수신 PASS
-- printer/status 3초 수신 PASS
+- Parts UART PING/PONG 5회 연속 PASS
+
+다음 항목은 Host MQTT subscriber에서 payload를 실제 수신해 확인했다.
+
+- MQTT LWT offline actual publish PASS
+- heartbeat 5초 주기 수신 PASS
+- mock printer/status 3초 주기 수신 PASS
 - 동일 boot에서 공통 `boot_id`와 전역 단조 증가 `seq` 확인
 - M105 RPC `accepted` -> `completed` PASS
+- invalid JSON의 `invalid_json`, `id=null` rejection PASS
 - G1 `unclassified_gcode` rejection PASS
-- invalid JSON의 `invalid_json`, `id=null` PASS
-- 미지원 method의 `unsupported_method` PASS
-- Parts UART PING/PONG 5회 연속 PASS
+- 미지원 method의 `unsupported_method` rejection PASS
+
+초기 `status` online, `birth`, mock `modules/discovery`, `logs`는 firmware의
+`mqtt initial publish PASS - status,birth,modules,logs queued`를 통해 네 publish
+요청의 client queue 등록 성공까지 확인했다. 현재 문서 작성 기준으로 각 topic의
+개별 Host subscriber 수신 증적은 확보되지 않았다. `mqtt initial publish PASS`는
+`esp_mqtt_client_enqueue()` 성공을 뜻하며 broker 수신, retain 적용 또는 subscriber
+수신 PASS를 의미하지 않는다.
 
 ESP32-C3 reset 직후 Hub가 C3 ready 이전에 handshake를 시작하면 첫 시도에서
 1회 timeout이 발생할 수 있다. C3 ready 확인 후 재실행하면 된다.
 
+## Spec Deviations / Product Firmware Blockers
+
+다음 항목은 단순한 test firmware 편의사항이 아니다. v0.1 통신 사양을 준수하는
+product firmware로 넘어가기 전에 해결해야 하는 사양 차이와 blocker다.
+
+- v0.1 사양에서 요구하는 duplicate RPC command ID deduplication이 구현되지 않았다.
+  동일한 command ID를 다시 보내면 현재 test firmware는 다시 실행한다.
+- v0.1 제품 동작에 필요한 MQTT 자동 재연결과 장애 복구가 구현되지 않았다.
+- 현재 `boot_id`는 `boot_` + 32자리 lowercase hexadecimal이며, v0.1 식별자
+  정책의 lowercase base32/base36 형식과 다르다.
+- 실제 Printer 통신과 실제 Parts Module discovery/version protocol은 구현되지 않았다.
+- TLS, MQTT ACL, provisioning이 구현되지 않아 product security 및 credential
+  lifecycle 요구사항을 충족하지 않는다.
+
 ## Known Limitations
 
-- actual Printer UART는 NOT_SUPPORTED다.
-- actual Parts Module discovery/version protocol은 NOT_SUPPORTED다.
-- duplicate command ID deduplication은 구현되지 않았다.
-- TLS, ACL, provisioning은 구현되지 않았다.
-- 제품 수준 자동 reconnect는 구현되지 않았다.
+- M105/M114/M115 응답과 printer/status는 test-only Printer mock이다.
+- Parts UART PING/PONG은 test-only handshake이며 실제 Parts Module protocol이 아니다.
 - device time synchronization이 없어 `device_ts=null`, `ts_quality=unsynced`다.
-- `boot_id`는 현재 lowercase random hex 기반이며 영속 identity가 아니다.
 - OTA partition이 없다.
 - mock discovery는 항상 `modules=[]`다.
 - Windows broker의 `allow_anonymous true`는 격리된 local development에서만 허용한다.

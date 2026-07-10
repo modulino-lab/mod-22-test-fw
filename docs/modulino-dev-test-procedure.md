@@ -1,4 +1,4 @@
-# modulino-dev Test Procedure
+# Modulino-dev Test Procedure
 
 ## Scope and Conventions
 
@@ -261,6 +261,11 @@ Parts UART를 먼저 실행하지 않았다면 다음은 정상이다.
 `test all` 자체는 Parts UART handshake를 새로 실행하지 않는다. 가장 최근
 `test module uart` 결과만 표시한다.
 
+`mqtt initial publish PASS - status,birth,modules,logs queued`는 네 publish 요청이
+`esp_mqtt_client_enqueue()`를 통해 client queue에 등록됐다는 뜻이다. Broker 수신,
+retain 적용 또는 subscriber 수신을 의미하지 않으며 wildcard subscriber에서 별도로
+확인해야 한다.
+
 ## 10. Configure Wi-Fi and MQTT with Menuconfig
 
 Windows PowerShell의 `ipconfig`로 ESP32-S3가 접속할 Wi-Fi/hotspot adapter의 IPv4를
@@ -304,11 +309,15 @@ subscriber를 준비한 후 Hub를 다시 flash/reset한다.
 PowerShell에서 ASCII config 파일을 만든다.
 
 ```powershell
+$MosquittoDevDir = "$HOME\mosquitto-dev"
+$MosquittoConfig = "$MosquittoDevDir\mosquitto-dev.conf"
+New-Item -ItemType Directory -Force -Path $MosquittoDevDir | Out-Null
+
 @'
 listener 1883 0.0.0.0
 allow_anonymous true
 persistence false
-'@ | Set-Content -Path "$env:USERPROFILE\mosquitto-dev.conf" -Encoding ascii
+'@ | Set-Content -Path $MosquittoConfig -Encoding ascii
 ```
 
 이미 Mosquitto Windows service가 1883을 사용 중인지 확인한다.
@@ -322,7 +331,7 @@ Get-NetTCPConnection -LocalPort 1883 -ErrorAction SilentlyContinue
 
 ```powershell
 $MosquittoBin = "C:\Program Files\mosquitto"
-& "$MosquittoBin\mosquitto.exe" -c "$env:USERPROFILE\mosquitto-dev.conf" -v
+& "$MosquittoBin\mosquitto.exe" -c $MosquittoConfig -v
 ```
 
 Windows Firewall이 차단하면 신뢰할 수 있는 local test network와 TCP 1883에만
@@ -344,6 +353,9 @@ idf.py -p "$HUB_PORT" flash monitor
 [TEST] mqtt initial publish             PASS - status,birth,modules,logs queued
 [TEST] mqtt rpc subscribe               PASS - topic=modulino/local/v1/<HUB_ID>/rpc/request
 ```
+
+여기서 `mqtt initial publish PASS`는 네 초기 publish 요청의 client enqueue 성공만
+판정한다. Broker 또는 subscriber 수신 결과는 아니다.
 
 ## 12. Start a Wildcard MQTT Subscriber
 
@@ -370,6 +382,11 @@ Hub 연결 직후 예상 초기 publish 순서:
 2. `{hub_id}/birth`
 3. `{hub_id}/modules/discovery`
 4. `{hub_id}/logs`
+
+각 초기 topic은 wildcard subscriber 출력에서 실제 topic과 payload를 관찰하고 증적을
+남긴 경우에만 Host 수신 PASS로 기록한다. Firmware의 `mqtt initial publish PASS`만
+있거나 broker log/subscriber 출력이 없다면 status, birth, modules/discovery, logs의
+runtime 상태는 PASS로 기록하지 않는다.
 
 topic별 확인사항:
 
@@ -472,6 +489,10 @@ Wildcard subscriber에서 같은 request id로 다음 순서를 확인한다.
 
 두 payload는 Hub의 기존 `boot_id`와 전역 증가 `seq`를 사용한다. 이 결과는 mock
 Printer 실행 PASS이며 실제 Printer UART 통신 PASS가 아니다.
+
+현재 문서 작성 기준으로 M114/M115의 MQTT RPC end-to-end 시험은 실행하지 않았다.
+두 명령은 firmware에 구현되어 있고 Serial CLI mock 경로는 확인됐지만, M105의 Host
+수신 결과를 M114/M115 MQTT RPC 검증으로 확대 해석하지 않는다.
 
 ## 17. G1 X10 Unsafe G-code Rejection
 

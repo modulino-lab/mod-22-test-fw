@@ -1,4 +1,4 @@
-# modulino-dev Test Plan
+# Modulino-dev Test Plan
 
 ## 1. Purpose
 
@@ -40,11 +40,11 @@ Build 성공은 source compile/link 및 image 생성 결과다. 아래의 `실�
 | MDT-WIFI-001 | Wi-Fi connect | PASS, IPv4 할당 확인 |
 | MDT-MQTT-001 | MQTT connect | PASS, 실제 broker 연결 |
 | MDT-MQTT-002 | MQTT LWT | PASS, actual publish 확인 |
-| MDT-MQTT-003 | status | PASS, Host subscriber |
-| MDT-MQTT-004 | birth | PASS, Host subscriber |
+| MDT-MQTT-003 | status | SKIP, Host 수신 증적 미확보 (firmware enqueue PASS) |
+| MDT-MQTT-004 | birth | SKIP, Host 수신 증적 미확보 (firmware enqueue PASS) |
 | MDT-MQTT-005 | heartbeat | PASS, 5초 주기 수신 |
-| MDT-MQTT-006 | logs | PASS, `mqtt_connected` 수신 |
-| MDT-MQTT-007 | mock modules/discovery | PASS, mock `modules=[]` 확인 |
+| MDT-MQTT-006 | logs | SKIP, Host 수신 증적 미확보 (firmware enqueue PASS) |
+| MDT-MQTT-007 | mock modules/discovery | SKIP, Host 수신 증적 미확보 (firmware enqueue PASS) |
 | MDT-MQTT-008 | mock printer/status | PASS, 3초 주기 수신 |
 | MDT-RPC-001 | RPC subscribe | PASS, 실제 RPC 경로 동작 |
 | MDT-RPC-002 | M105 accepted/completed | PASS, Host subscriber |
@@ -142,8 +142,8 @@ Build 성공은 source compile/link 및 image 생성 결과다. 아래의 `실�
 | 사전조건 | MQTT 연결 PASS, subscriber 준비 |
 | 입력/실행 방법 | Hub boot/reconnect 직후 `{hub_id}/status` 확인 |
 | 기대 결과 | schema `modulino.hub_status.v1`, `status=online`, `reason=connected`, QoS 1 retain true |
-| 판정 기준 | PASS: online retained payload 수신; FAIL: 누락/필드/retain 정책 불일치; SKIP: MQTT 미연결; NOT_SUPPORTED: 적용하지 않음 |
-| 현재 실제 검증 상태 | **PASS** - Host subscriber에서 확인 |
+| 판정 기준 | PASS: online retained payload를 Host subscriber에서 직접 수신하고 필드/retain 정책 확인; FAIL: 관찰했으나 누락 또는 정책 불일치; SKIP: MQTT 미연결 또는 Host 수신 증적 미확보; NOT_SUPPORTED: 적용하지 않음. `[TEST] mqtt initial publish PASS`는 enqueue 성공 판정이며 broker 수신, retain 적용, subscriber 수신 PASS를 대신하지 않음 |
+| 현재 실제 검증 상태 | **SKIP** - Host 수신 증적 미확보 (firmware enqueue PASS) |
 
 ### MDT-MQTT-004: Birth
 
@@ -153,8 +153,8 @@ Build 성공은 source compile/link 및 image 생성 결과다. 아래의 `실�
 | 사전조건 | MQTT 연결 PASS |
 | 입력/실행 방법 | `{hub_id}/birth` subscribe 후 Hub boot |
 | 기대 결과 | schema, hub_id, boot_id, seq, fw_version `0.1.0`, proto_version `1.0`, reset_reason 포함; QoS 1 retain true |
-| 판정 기준 | PASS: 필수 필드와 정책 일치; FAIL: publish/필드/retain 불일치; SKIP: MQTT 미연결; NOT_SUPPORTED: 적용하지 않음 |
-| 현재 실제 검증 상태 | **PASS** - Host subscriber에서 확인 |
+| 판정 기준 | PASS: Host subscriber에서 payload를 직접 수신하고 필수 필드와 retain 정책 확인; FAIL: 관찰했으나 payload/정책 불일치; SKIP: MQTT 미연결 또는 Host 수신 증적 미확보; NOT_SUPPORTED: 적용하지 않음. `[TEST] mqtt initial publish PASS`는 enqueue 성공 판정이며 broker 수신, retain 적용, subscriber 수신 PASS를 대신하지 않음 |
+| 현재 실제 검증 상태 | **SKIP** - Host 수신 증적 미확보 (firmware enqueue PASS) |
 
 ### MDT-MQTT-005: Heartbeat
 
@@ -175,8 +175,8 @@ Build 성공은 source compile/link 및 image 생성 결과다. 아래의 `실�
 | 사전조건 | subscriber를 Hub MQTT 연결 전에 시작 |
 | 입력/실행 방법 | `{hub_id}/logs` subscribe 상태에서 Hub reset |
 | 기대 결과 | schema `modulino.log.v1`, level `info`, event `mqtt_connected`; QoS 0 retain false |
-| 판정 기준 | PASS: 연결 직후 1회 수신; FAIL: 미수신/중복/필드 불일치; SKIP: subscriber를 늦게 시작해 non-retained event를 놓침; NOT_SUPPORTED: 적용하지 않음 |
-| 현재 실제 검증 상태 | **PASS** - Host subscriber에서 확인 |
+| 판정 기준 | PASS: 연결 전에 시작한 Host subscriber에서 1회 직접 수신; FAIL: 관찰했으나 중복/필드 불일치; SKIP: non-retained event의 Host 수신 증적 미확보; NOT_SUPPORTED: 적용하지 않음. `[TEST] mqtt initial publish PASS`는 enqueue 성공 판정이며 broker 또는 subscriber 수신 PASS를 대신하지 않음 |
+| 현재 실제 검증 상태 | **SKIP** - Host 수신 증적 미확보 (firmware enqueue PASS) |
 
 ### MDT-MQTT-007: Mock Modules/Discovery
 
@@ -186,8 +186,8 @@ Build 성공은 source compile/link 및 image 생성 결과다. 아래의 `실�
 | 사전조건 | MQTT 연결 PASS |
 | 입력/실행 방법 | `{hub_id}/modules/discovery` payload 확인 |
 | 기대 결과 | schema `modulino.module_discovery.v1`, `source=mock`, `scan_id=scan_mock001`, `modules=[]`; QoS 1 retain true |
-| 판정 기준 | PASS: 빈 mock 목록과 정책 일치; FAIL: 실제 module처럼 표현하거나 payload/정책 불일치; SKIP: MQTT 미연결; NOT_SUPPORTED: actual discovery protocol |
-| 현재 실제 검증 상태 | **PASS (mock only)** - retained mock discovery 확인 |
+| 판정 기준 | PASS: Host subscriber에서 빈 mock 목록을 직접 수신하고 payload/retain 정책 확인; FAIL: 실제 module처럼 표현하거나 관찰한 payload/정책 불일치; SKIP: MQTT 미연결 또는 Host 수신 증적 미확보; NOT_SUPPORTED: actual discovery protocol. `[TEST] mqtt initial publish PASS`는 enqueue 성공 판정이며 broker 수신, retain 적용, subscriber 수신 PASS를 대신하지 않음 |
+| 현재 실제 검증 상태 | **SKIP** - Host 수신 증적 미확보 (firmware enqueue PASS) |
 
 ### MDT-MQTT-008: Mock Printer/Status
 
@@ -220,7 +220,7 @@ Build 성공은 source compile/link 및 image 생성 결과다. 아래의 `실�
 | 입력/실행 방법 | `printer.gcode.run`, `printer_id=prt_mock001`, `script=M105`, string id를 QoS 1 publish |
 | 기대 결과 | 같은 id로 `progress.status=accepted`, 이어서 `result.status=completed`, `source=mock`, mock raw_response |
 | 판정 기준 | PASS: accepted -> completed 순서와 공통 boot_id/전역 seq 확인; FAIL: rejection/누락/순서/ID 불일치; SKIP: MQTT/RPC 미연결; NOT_SUPPORTED: actual Printer 실행 |
-| 현재 실제 검증 상태 | **PASS (mock only)** - M105 accepted -> completed 확인 |
+| 현재 실제 검증 상태 | **PASS (mock end-to-end)** - M105 MQTT RPC accepted -> completed를 Host에서 확인. M114/M115는 구현 및 Serial CLI mock 확인, MQTT RPC end-to-end는 미검증 |
 
 ### MDT-RPC-003: Invalid JSON Rejection
 
@@ -290,7 +290,22 @@ Build 성공은 source compile/link 및 image 생성 결과다. 아래의 `실�
 
 ## 5. Overall Verified Result
 
-실제 보드 및 Host 검증에서 Wi-Fi IPv4, MQTT connect/LWT, 초기/주기 publish,
-공통 boot_id/전역 seq, RPC validation과 mock M105, Parts UART PING/PONG가
-기대 결과와 일치했다. 실제 Printer와 실제 Parts Module protocol은 검증된 것이
-아니며 현재 NOT_SUPPORTED다.
+초기 MQTT 네 메시지인 status, birth, modules/discovery, logs는 firmware에서
+`esp_mqtt_client_enqueue()` 성공까지 확인했다. 이는 broker 수신, retain 적용 또는
+Host subscriber 수신 PASS가 아니다. 현재 문서 작성 기준으로 네 topic의 개별 Host
+수신 증적은 확보되지 않았다.
+
+heartbeat 5초 주기와 mock printer/status 3초 주기는 Host에서 실제 수신했다. MQTT
+LWT offline, 공통 boot_id/전역 seq, RPC M105와 rejection 경로, Parts UART
+PING/PONG도 실제 end-to-end로 확인했다. M114/M115 MQTT RPC, 실제 Printer 및 실제
+Parts Module protocol은 검증되지 않았다.
+
+## 6. Spec Compliance Gaps
+
+다음 항목은 product firmware 전환 전에 해결해야 하는 v0.1 사양 차이다.
+
+- Duplicate RPC command ID deduplication이 구현되지 않아 같은 ID가 다시 실행된다.
+- MQTT auto reconnect와 제품 수준 장애 복구가 구현되지 않았다.
+- 현재 `boot_id`는 `boot_` + 32자리 lowercase hexadecimal이며 v0.1의 lowercase
+  base32/base36 식별자 정책과 다르다.
+- 실제 Printer 통신과 실제 Parts Module discovery/version protocol이 구현되지 않았다.
