@@ -1,4 +1,4 @@
-# modulino-dev Test Firmware
+# Modulino-dev Test Firmware
 
 ESP32-S3 Hub의 부팅, 저장소, 네트워크, MQTT, mock Printer RPC, test-only
 Parts UART 경로를 실제 보드에서 검증하기 위한 ESP-IDF CLI 프로젝트다.
