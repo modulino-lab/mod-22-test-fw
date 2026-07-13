@@ -4,8 +4,7 @@ ESP32-S3 Hub의 부팅, 저장소, 네트워크, MQTT, mock Printer RPC, test-on
 Parts UART 경로를 실제 보드에서 검증하기 위한 ESP-IDF CLI 프로젝트다.
 
 이 저장소의 firmware는 **test firmware**다. 제품용 장애 복구, 보안, 실제
-Printer 제어, 실제 Parts Module protocol을 제공하는 product firmware가 아니다.
-mock 결과를 실제 장치 통신 검증 결과로 해석해서는 안 된다.
+Printer 제어, 실제 Parts Module protocol을 제공하는 product firmware가 아님을 유의한다.  
 
 상세 시험 항목과 재현 절차는 다음 문서를 참고한다.
 
